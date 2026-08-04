@@ -9,14 +9,32 @@ const version = process.env.VERSION;
 type Task = { id: number, title: string, done: boolean }
 type createTask = { title: string }
 
-function requireFields(fields: string[]) {
+function validateFields(allowedFields: string[]) {
   return (req: Request, res: Response, next: NextFunction) => {
-    const missingFields = fields.filter((field) => req.body[field] === undefined)
-    if (missingFields.length > 0) {
-      return res.status(400).json({ error: `missing fields: ${missingFields.join(",")}` })
+    if (req.body === null || typeof req.body !== "object" || Array.isArray(req.body)) {
+      return res.status(400).json({
+        error: "Request body must be a JSON object",
+      });
     }
-    next()
-  }
+
+    const bodyFields = Object.keys(req.body);
+
+    // Check for missing required fields
+    const missing = allowedFields.filter(field => !(field in req.body));
+
+    // Check for unexpected fields
+    const unexpected = bodyFields.filter(field => !allowedFields.includes(field));
+
+    if (missing.length > 0 || unexpected.length > 0) {
+      return res.status(400).json({
+        error: "Invalid request body",
+        ...(missing.length > 0 && { missing }),
+        ...(unexpected.length > 0 && { unexpected }),
+      });
+    }
+
+    next();
+  };
 }
 
 let tasks: Task[] = [{ "id": 1, "title": "Task 1", "done": false }, { "id": 2, "title": "Task 2", "done": false }, { "id": 3, "title": "Task 3", "done": false }, { "id": 4, "title": "Task 4", "done": false }]
@@ -40,10 +58,28 @@ app.get("/tasks/:id", (req: Request, res: Response) => {
   else return res.status(200).json(task)
 })
 
-app.post("/tasks", requireFields(["title"]), (req: Request, res: Response) => {
+app.post("/tasks", validateFields(["title"]), (req: Request, res: Response) => {
   const newTask = req.body as createTask
   tasks.push({ id: tasks.length + 1, title: newTask.title, done: false })
   res.status(201).json(tasks[tasks.length - 1])
+})
+
+app.put("/tasks/:id", validateFields(['title']), (req: Request, res: Response) => {
+  const taskId = Number(req.params.id)
+  const task = tasks.find(task => task.id === taskId)
+  if (!task) return res.status(404).json({ error: `invalid Id` })
+  task.title = req.body.title
+  return res.status(200).json(task)
+})
+
+app.delete("/tasks/:id", (req: Request, res: Response) => {
+  const taskId = Number(req.params.id)
+  const indexOfTaskToRemove = tasks.findIndex(task => task.id === taskId)
+  if (indexOfTaskToRemove != -1) {
+    tasks.splice(indexOfTaskToRemove, 1)
+    return res.status(204).end()
+  }
+  else return res.status(404).json({ error: `task ${taskId} not found` })
 })
 
 app.listen(PORT, () => {
