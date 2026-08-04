@@ -1,11 +1,13 @@
 import express, { Request, Response } from 'express';
 import { NextFunction } from 'express-serve-static-core';
+import swaggerUi from 'swagger-ui-express';
+import { openApiSpec } from './openapi';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
-const version = process.env.VERSION;
+const version = process.env.VERSION || '1.0.0';
 type Task = { id: number, title: string, done: boolean }
 type createTask = { title: string }
 
@@ -39,8 +41,14 @@ function validateFields(allowedFields: string[]) {
 
 let tasks: Task[] = [{ "id": 1, "title": "Task 1", "done": false }, { "id": 2, "title": "Task 2", "done": false }, { "id": 3, "title": "Task 3", "done": false }, { "id": 4, "title": "Task 4", "done": false }]
 
+// OpenAPI Docs endpoints
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+app.get('/docs/json', (req: Request, res: Response) => {
+  res.json(openApiSpec);
+});
+
 app.get('/', (req: Request, res: Response) => {
-  res.json({ "name": "Task API", "version": version, "endpoints": ["/tasks"] });
+  res.json({ "name": "Task API", "version": version, "endpoints": ["/tasks", "/docs"] });
 });
 
 app.get('/health', (req: Request, res: Response) => {
@@ -84,4 +92,5 @@ app.delete("/tasks/:id", (req: Request, res: Response) => {
 
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
+  console.log(`OpenAPI Docs available at http://localhost:${PORT}/docs`);
 });
