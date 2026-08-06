@@ -108,7 +108,7 @@ Tasky comes with built-in **Swagger / OpenAPI** documentation!
 | **GET** | `/` | API Metadata | *None* | `200 OK` + API details |
 | **GET** | `/health` | Server Health Check | *None* | `200 OK` `{"status":"ok"}` |
 | **GET** | `/docs` | Swagger UI Documentation | *None* | `200 OK` (HTML) |
-| **GET** | `/tasks` | List all tasks | *None* | `200 OK` `{"tasks": [...]}` |
+| **GET** | `/tasks` | List all tasks (supports `?done=true`, `?search=keyword`, `?page=1`, `?limit=10`) | *None* | `200 OK` `{"tasks": [...], "total": 4, "page": 1, ...}` |
 | **GET** | `/tasks/:id` | Get task by ID | *None* | `200 OK` Task object or `404` |
 | **POST** | `/tasks` | Create a new task | `{"title": "Buy groceries"}` | `201 Created` New Task |
 | **PUT** | `/tasks/:id` | Update task title by ID | `{"title": "Updated Title"}` | `200 OK` Updated Task or `404` |
@@ -120,9 +120,19 @@ Tasky comes with built-in **Swagger / OpenAPI** documentation!
 
 You can test the endpoints directly from your terminal using `curl`:
 
-### 🔹 Get All Tasks
+### 🔹 Get All Tasks (With Optional Filters & Pagination)
 ```bash
+# Get all tasks
 curl http://localhost:3000/tasks
+
+# Filter by completion status and title search keyword simultaneously
+curl "http://localhost:3000/tasks?done=true&search=milk"
+
+# Paginate results (page 1, 2 items per page)
+curl "http://localhost:3000/tasks?page=1&limit=2"
+
+# Combine filtering and pagination
+curl "http://localhost:3000/tasks?done=false&search=Task&page=1&limit=2"
 ```
 
 ### 🔹 Get Single Task

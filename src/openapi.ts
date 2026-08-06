@@ -57,7 +57,37 @@ export const openApiSpec = {
     '/tasks': {
       get: {
         summary: 'Get All Tasks',
-        description: 'Retrieve a list of all stored tasks.',
+        description: 'Retrieve a list of all stored tasks with optional filtering (done, search) and pagination (page, limit).',
+        parameters: [
+          {
+            name: 'done',
+            in: 'query',
+            required: false,
+            description: 'Filter tasks by completion status (true or false)',
+            schema: { type: 'string', enum: ['true', 'false'] },
+          },
+          {
+            name: 'search',
+            in: 'query',
+            required: false,
+            description: 'Search tasks by title keyword',
+            schema: { type: 'string' },
+          },
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            description: 'Page number for pagination (default: 1)',
+            schema: { type: 'integer', minimum: 1, default: 1 },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            description: 'Number of items per page (default: 10)',
+            schema: { type: 'integer', minimum: 1, default: 10 },
+          },
+        ],
         responses: {
           '200': {
             description: 'List of tasks',
@@ -70,6 +100,10 @@ export const openApiSpec = {
                       type: 'array',
                       items: { $ref: '#/components/schemas/Task' },
                     },
+                    total: { type: 'integer', example: 4 },
+                    page: { type: 'integer', example: 1 },
+                    limit: { type: 'integer', example: 10 },
+                    totalPages: { type: 'integer', example: 1 },
                   },
                 },
               },

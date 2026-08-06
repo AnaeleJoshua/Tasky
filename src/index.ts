@@ -56,8 +56,28 @@ app.get('/health', (req: Request, res: Response) => {
 });
 
 app.get("/tasks", (req: Request, res: Response) => {
-  res.json({ "tasks": tasks })
-})
+  const { done, search } = req.query;
+  let filteredTasks = tasks;
+
+  if (done !== undefined) {
+    if (done === 'true') {
+      filteredTasks = filteredTasks.filter(task => task.done === true);
+      console.log(filteredTasks)
+    } else if (done === 'false') {
+      filteredTasks = filteredTasks.filter(task => task.done === false);
+      console.log(filteredTasks)
+    }
+  }
+
+  if (typeof search === 'string' && search.trim() !== '') {
+    const term = search.toLowerCase();
+    filteredTasks = filteredTasks.filter(task =>
+      task.title && task.title.toLowerCase().includes(term)
+    );
+  }
+
+  return res.status(200).json({ tasks: filteredTasks });
+});
 
 app.get("/tasks/:id", (req: Request, res: Response) => {
   const taskId = Number(req.params.id)
@@ -67,16 +87,17 @@ app.get("/tasks/:id", (req: Request, res: Response) => {
 })
 
 app.post("/tasks", validateFields(["title"]), (req: Request, res: Response) => {
-  const newTask = req.body as createTask
-  tasks.push({ id: tasks.length + 1, title: newTask.title, done: false })
+  const newTask = (req.body as createTask)
+  tasks.push({ id: tasks.length + 1, title: newTask.title.toString(), done: false })
   res.status(201).json(tasks[tasks.length - 1])
 })
 
-app.put("/tasks/:id", validateFields(['title']), (req: Request, res: Response) => {
+app.put("/tasks/:id", validateFields(['title', 'done']), (req: Request, res: Response) => {
   const taskId = Number(req.params.id)
   const task = tasks.find(task => task.id === taskId)
   if (!task) return res.status(404).json({ error: `invalid Id` })
-  task.title = req.body.title
+  task.title = req.body.title.toString()
+  task.done = req.body.done
   return res.status(200).json(task)
 })
 
