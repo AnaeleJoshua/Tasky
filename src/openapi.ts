@@ -57,40 +57,44 @@ export const openApiSpec = {
     '/tasks': {
       get: {
         summary: 'Get All Tasks',
-        description: 'Retrieve a list of all stored tasks with optional filtering (done, search) and pagination (page, limit).',
+        description: 'Retrieve a list of tasks with support for filtering by completion status (`done`), searching by title keyword (`search`), and pagination (`page` & `limit`). Filters and pagination can be combined.',
         parameters: [
           {
             name: 'done',
             in: 'query',
             required: false,
-            description: 'Filter tasks by completion status (true or false)',
+            description: 'Filter tasks by completion status ("true" or "false")',
             schema: { type: 'string', enum: ['true', 'false'] },
+            example: 'true',
           },
           {
             name: 'search',
             in: 'query',
             required: false,
-            description: 'Search tasks by title keyword',
+            description: 'Search tasks by title keyword (case-insensitive substring search)',
             schema: { type: 'string' },
+            example: 'Task 1',
           },
           {
             name: 'page',
             in: 'query',
             required: false,
-            description: 'Page number for pagination (default: 1)',
+            description: 'Page number for pagination (1-indexed)',
             schema: { type: 'integer', minimum: 1, default: 1 },
+            example: 1,
           },
           {
             name: 'limit',
             in: 'query',
             required: false,
-            description: 'Number of items per page (default: 10)',
+            description: 'Number of items per page',
             schema: { type: 'integer', minimum: 1, default: 10 },
+            example: 10,
           },
         ],
         responses: {
           '200': {
-            description: 'List of tasks',
+            description: 'Successfully retrieved list of tasks (with optional pagination metadata)',
             content: {
               'application/json': {
                 schema: {
@@ -100,10 +104,10 @@ export const openApiSpec = {
                       type: 'array',
                       items: { $ref: '#/components/schemas/Task' },
                     },
-                    total: { type: 'integer', example: 4 },
-                    page: { type: 'integer', example: 1 },
-                    limit: { type: 'integer', example: 10 },
-                    totalPages: { type: 'integer', example: 1 },
+                    total: { type: 'integer', description: 'Total number of matching tasks', example: 4 },
+                    page: { type: 'integer', description: 'Current page number (included if page or limit requested)', example: 1 },
+                    limit: { type: 'integer', description: 'Items per page (included if page or limit requested)', example: 10 },
+                    totalPages: { type: 'integer', description: 'Total available pages (included if page or limit requested)', example: 1 },
                   },
                 },
               },
