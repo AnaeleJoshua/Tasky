@@ -9,6 +9,7 @@
 - 🚀 **Express + TypeScript**: Built with strict type safety and modern JavaScript features.
 - ⚡ **Hot-Reloading**: Instant development feedback using `tsx watch`.
 - 📋 **CRUD Operations**: Complete task management (Create, Read, Update, Delete).
+- 🔍 **Filtering, Search & Pagination**: Query tasks by completion status (`done`), keyword (`search`), and page boundaries (`page`, `limit`).
 - 🛡️ **Request Body Validation**: Automatic checking for missing or unexpected fields.
 - 📚 **Interactive Swagger Docs**: Visual API testing right from your browser at `/docs`.
 
@@ -98,6 +99,46 @@ Tasky comes with built-in **Swagger / OpenAPI** documentation!
 
 - 🌐 **Interactive Swagger UI**: Open your browser and go to **[`http://localhost:3000/docs`](http://localhost:3000/docs)** to test all endpoints visually.
 - 📄 **Raw OpenAPI Spec (JSON)**: Access the raw OpenAPI specification at **[`http://localhost:3000/docs/json`](http://localhost:3000/docs/json)**.
+
+---
+
+## 🔍 Filtering, Searching & Pagination
+
+The `GET /tasks` endpoint supports powerful query parameter combinations to filter, search, and paginate results efficiently.
+
+### 📌 Supported Query Parameters
+
+| Parameter | Type | Default | Description | Example |
+| :--- | :--- | :--- | :--- | :--- |
+| **`done`** | `boolean` / `string` | *None* | Filter by task completion status (`true` or `false`) | `/tasks?done=true` |
+| **`search`** | `string` | *None* | Search task titles by keyword (case-insensitive) | `/tasks?search=milk` |
+| **`page`** | `integer` | `1` | Page number for pagination (1-indexed) | `/tasks?page=2` |
+| **`limit`** | `integer` | `10` | Number of items per page | `/tasks?limit=5` |
+
+### 💡 Combining Queries
+
+All parameters can be freely combined:
+
+- **Filter + Search**: `GET /tasks?done=false&search=Task`
+- **Filter + Pagination**: `GET /tasks?done=true&page=1&limit=2`
+- **Full Combination**: `GET /tasks?done=false&search=Task&page=1&limit=2`
+
+### 📦 Paginated Response Schema
+
+When `page` or `limit` is provided, the API includes pagination metadata:
+
+```json
+{
+  "tasks": [
+    { "id": 1, "title": "Task 1", "done": false },
+    { "id": 2, "title": "Task 2", "done": false }
+  ],
+  "total": 4,
+  "page": 1,
+  "limit": 2,
+  "totalPages": 2
+}
+```
 
 ---
 
