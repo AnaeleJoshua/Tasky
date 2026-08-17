@@ -224,7 +224,7 @@ npm run dev
 ### 📸 Database Screenshot
 Here is a screenshot of `tasks.db` open in DB Browser for SQLite:
 
-![Database open in DB Browser](sql.png)
+![Database Screenshot](./sql.png)
 
 ### 🔍 Example Stage 4 SQL Query
 An example SQL query executed during Stage 4 to retrieve all completed tasks:
