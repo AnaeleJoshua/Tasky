@@ -1,10 +1,14 @@
-import DatabaseConstructor, { Database } from 'better-sqlite3';
-import path from 'path';
+import { Pool } from 'pg';
+import dotenv from 'dotenv';
 
-// Create or open the database
-const db: Database = new DatabaseConstructor(path.join(__dirname, "tasks.db"));
+dotenv.config();
 
-// Enable foreign key constraints
-db.pragma("foreign_keys = ON");
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL
+});
 
-export default db;
+pool.on('error', (err) => {
+  console.error('Unexpected error on idle PostgreSQL client:', err);
+});
+
+export default pool;

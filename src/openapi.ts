@@ -3,7 +3,7 @@ export const openApiSpec = {
   info: {
     title: 'Tasky API',
     version: '1.0.0',
-    description: 'A simple task management application API',
+    description: 'A simple task management application API backed by PostgreSQL',
   },
   paths: {
     '/': {
@@ -23,7 +23,7 @@ export const openApiSpec = {
                     endpoints: {
                       type: 'array',
                       items: { type: 'string' },
-                      example: ['/tasks'],
+                      example: ['/tasks', '/docs'],
                     },
                   },
                 },
@@ -57,7 +57,7 @@ export const openApiSpec = {
     '/tasks': {
       get: {
         summary: 'Get All Tasks',
-        description: 'Retrieve a list of tasks with support for filtering by completion status (`done`), searching by title keyword (`search`), and pagination (`page` & `limit`). Filters and pagination can be combined.',
+        description: 'Retrieve a list of tasks with support for filtering by completion status (`done`) and case-insensitive keyword search on title (`search`).',
         parameters: [
           {
             name: 'done',
@@ -65,36 +65,20 @@ export const openApiSpec = {
             required: false,
             description: 'Filter tasks by completion status ("true" or "false")',
             schema: { type: 'string', enum: ['true', 'false'] },
-            example: 'true',
+            example: 'false',
           },
           {
             name: 'search',
             in: 'query',
             required: false,
-            description: 'Search tasks by title keyword (case-insensitive substring search)',
+            description: 'Search tasks by title keyword (case-insensitive substring search via PostgreSQL ILIKE)',
             schema: { type: 'string' },
-            example: 'Task 1',
-          },
-          {
-            name: 'page',
-            in: 'query',
-            required: false,
-            description: 'Page number for pagination (1-indexed)',
-            schema: { type: 'integer', minimum: 1, default: 1 },
-            example: 1,
-          },
-          {
-            name: 'limit',
-            in: 'query',
-            required: false,
-            description: 'Number of items per page',
-            schema: { type: 'integer', minimum: 1, default: 10 },
-            example: 10,
+            example: 'groceries',
           },
         ],
         responses: {
           '200': {
-            description: 'Successfully retrieved list of tasks (with optional pagination metadata)',
+            description: 'Successfully retrieved list of tasks',
             content: {
               'application/json': {
                 schema: {
@@ -104,11 +88,8 @@ export const openApiSpec = {
                       type: 'array',
                       items: { $ref: '#/components/schemas/Task' },
                     },
-                    total: { type: 'integer', description: 'Total number of matching tasks', example: 4 },
-                    page: { type: 'integer', description: 'Current page number (included if page or limit requested)', example: 1 },
-                    limit: { type: 'integer', description: 'Items per page (included if page or limit requested)', example: 10 },
-                    totalPages: { type: 'integer', description: 'Total available pages (included if page or limit requested)', example: 1 },
                   },
+                  required: ['tasks'],
                 },
               },
             },
@@ -170,6 +151,14 @@ export const openApiSpec = {
               },
             },
           },
+          '400': {
+            description: 'Invalid task ID',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
           '404': {
             description: 'Task not found',
             content: {
@@ -182,7 +171,7 @@ export const openApiSpec = {
       },
       put: {
         summary: 'Update Task by ID',
-        description: 'Update the title of an existing task.',
+        description: 'Update the title and completion status of an existing task.',
         parameters: [
           {
             name: 'id',
@@ -196,7 +185,7 @@ export const openApiSpec = {
           required: true,
           content: {
             'application/json': {
-              schema: { $ref: '#/components/schemas/CreateTask' },
+              schema: { $ref: '#/components/schemas/UpdateTask' },
             },
           },
         },
@@ -210,7 +199,7 @@ export const openApiSpec = {
             },
           },
           '400': {
-            description: 'Invalid request body',
+            description: 'Invalid request body or task ID',
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/ErrorResponse' },
@@ -243,6 +232,14 @@ export const openApiSpec = {
           '204': {
             description: 'Task deleted successfully (No Content)',
           },
+          '400': {
+            description: 'Invalid task ID',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
           '404': {
             description: 'Task not found',
             content: {
@@ -260,18 +257,26 @@ export const openApiSpec = {
       Task: {
         type: 'object',
         properties: {
-          id: { type: 'integer', example: 1 },
-          title: { type: 'string', example: 'Task 1' },
-          done: { type: 'boolean', example: false },
+          id: { type: 'integer', description: 'Auto-incrementing unique task ID (PostgreSQL SERIAL)', example: 1 },
+          title: { type: 'string', description: 'Task title', example: 'Buy groceries' },
+          done: { type: 'boolean', description: 'Task completion status', example: false },
         },
         required: ['id', 'title', 'done'],
       },
       CreateTask: {
         type: 'object',
         properties: {
-          title: { type: 'string', example: 'Buy groceries' },
+          title: { type: 'string', description: 'Task title', example: 'Buy groceries' },
         },
         required: ['title'],
+      },
+      UpdateTask: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Task title', example: 'Finish Node.js project' },
+          done: { type: 'boolean', description: 'Task completion status', example: true },
+        },
+        required: ['title', 'done'],
       },
       ErrorResponse: {
         type: 'object',
@@ -287,6 +292,7 @@ export const openApiSpec = {
             items: { type: 'string' },
           },
         },
+        required: ['error'],
       },
     },
   },

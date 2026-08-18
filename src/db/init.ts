@@ -1,41 +1,38 @@
-import db from '../db/database';
+import pool from '../db/database';
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS tasks (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    done INTEGER NOT NULL DEFAULT 0
-  );
-`);
-console.log("Database initialized successfully.");
 
-interface SeedTask {
-  title: string;
-  done: number;
-}
+export async function initDb(): Promise<void> {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS tasks (
+        id SERIAL PRIMARY KEY,
+        title TEXT NOT NULL,
+        done BOOLEAN NOT NULL DEFAULT FALSE
+      );
+    `);
 
-// Check how many rows exist
-const row = db.prepare('SELECT COUNT(*) AS count FROM tasks').get() as { count: number } | undefined;
+    console.log("Database initialized successfully.");
 
-// Seed example tasks only if the table is empty
-if (row?.count === 0) {
-  const insert = db.prepare(
-    'INSERT INTO tasks (title, done) VALUES (?, ?)'
-  );
+    const result = await pool.query(
+      'SELECT COUNT(*) AS count FROM tasks'
+    );
 
-  const insertMany = db.transaction((tasks: SeedTask[]) => {
-    for (const task of tasks) {
-      insert.run(task.title, task.done);
+    const count = Number(result.rows[0]?.count || 0);
+
+    if (count === 0) {
+      await pool.query(`
+        INSERT INTO tasks (title, done) VALUES
+          ('Buy groceries', false),
+          ('Finish Node.js project', false),
+          ('Read PostgreSQL documentation', true);
+      `);
+
+      console.log('Seeded example tasks.');
+    } else {
+      console.log('Tasks table already contains data. Skipping seed.');
     }
-  });
-
-  insertMany([
-    { title: 'Buy groceries', done: 0 },
-    { title: 'Finish Node.js project', done: 0 },
-    { title: 'Read SQLite documentation', done: 1 },
-  ]);
-
-  console.log('Seeded example tasks.');
-} else {
-  console.log('Tasks table already contains data. Skipping seed.');
+  } catch (error) {
+    console.error('Database initialization failed:', error);
+    throw error;
+  }
 }

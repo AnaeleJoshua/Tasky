@@ -1,51 +1,62 @@
-import db from './database'
+import pool from './database';
 
-type Task = {
-    id: number,
-    title: string,
-    done: 0 | 1,
+export interface Task {
+    id: number;
+    title: string;
+    done: boolean;
 }
 
-export function getAllTasks(filters?: { done?: string; search?: string }) {
-    let query = `SELECT * FROM tasks`
-    const conditions: string[] = []
-    const params: (string | number)[] = []
+export async function getAllTasks(filters?: { done?: string; search?: string }): Promise<Task[]> {
+    let query = `SELECT * FROM tasks`;
+    const conditions: string[] = [];
+    const params: (string | boolean)[] = [];
 
     if (filters?.done !== undefined) {
-        conditions.push(`done = ?`)
-        params.push(filters.done === 'true' || filters.done === '1' ? 1 : 0)
+        const isDone = filters.done === 'true' || filters.done === '1';
+        params.push(isDone);
+        conditions.push(`done = $${params.length}`);
     }
+
     if (filters?.search !== undefined) {
-        conditions.push(`title LIKE ?`)
-        params.push(`%${filters.search}%`)
+        params.push(`%${filters.search}%`);
+        conditions.push(`title ILIKE $${params.length}`);
     }
 
     if (conditions.length > 0) {
-        query += ` WHERE ` + conditions.join(' AND ')
+        query += ` WHERE ` + conditions.join(' AND ');
     }
 
-    const stmt = db.prepare(query)
-    return stmt.all(...params)
+    query += ` ORDER BY id ASC`;
+
+    const res = await pool.query<Task>(query, params);
+    return res.rows;
 }
 
-export function getTaskById(id: number) {
-    const stmt = db.prepare(`SELECT * FROM tasks WHERE id = ?`)
-    return stmt.get(id)
+export async function getTaskById(id: number): Promise<Task | null> {
+    const res = await pool.query<Task>(`SELECT * FROM tasks WHERE id = $1`, [id]);
+    return res.rows[0] || null;
 }
 
-export function createTask(title: string) {
-    const stmt = db.prepare(`INSERT INTO tasks (title) VALUES (?) RETURNING *`)
-    return stmt.get(title)
+export async function createTask(title: string): Promise<Task> {
+    const res = await pool.query<Task>(
+        `INSERT INTO tasks (title) VALUES ($1) RETURNING *`,
+        [title]
+    );
+    return res.rows[0];
 }
 
-export function updateTaskById(taskId: number, task: Omit<Task, 'id'>) {
-    const stmt = db.prepare(`UPDATE tasks SET title = ?, done = ? WHERE id = ?`)
-    stmt.run(task.title, task.done, taskId)
-    return getTaskById(taskId)
+export async function updateTaskById(
+    taskId: number,
+    task: { title: string; done: boolean }
+): Promise<Task | null> {
+    const res = await pool.query<Task>(
+        `UPDATE tasks SET title = $1, done = $2 WHERE id = $3 RETURNING *`,
+        [task.title, task.done, taskId]
+    );
+    return res.rows[0] || null;
 }
 
-export function deleteTaskById(taskId: number) {
-    const stmt = db.prepare(`DELETE FROM tasks WHERE id = ?`)
-    const result = stmt.run(taskId)
-    return result.changes > 0
+export async function deleteTaskById(taskId: number): Promise<boolean> {
+    const res = await pool.query(`DELETE FROM tasks WHERE id = $1`, [taskId]);
+    return (res.rowCount ?? 0) > 0;
 }
