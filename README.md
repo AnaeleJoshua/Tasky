@@ -1,15 +1,16 @@
 # 📝 Tasky API
 
-> A fast, modern, and type-safe Task Management REST API built with **Node.js**, **Express**, and **TypeScript**. Includes interactive **OpenAPI / Swagger** documentation out of the box!
+> A fast, modern, and type-safe Task Management REST API built with **Node.js**, **Express**, **TypeScript**, and **PostgreSQL**. Includes interactive **OpenAPI / Swagger** documentation out of the box!
 
 ---
 
 ## ✨ Features
 
 - 🚀 **Express + TypeScript**: Built with strict type safety and modern JavaScript features.
+- 🐘 **PostgreSQL Database**: Robust relational persistence with connection pooling (`pg.Pool`), parameterized queries, and automatic schema initialization & seeding.
 - ⚡ **Hot-Reloading**: Instant development feedback using `tsx watch`.
 - 📋 **CRUD Operations**: Complete task management (Create, Read, Update, Delete).
-- 🔍 **Filtering, Search & Pagination**: Query tasks by completion status (`done`), keyword (`search`), and page boundaries (`page`, `limit`).
+- 🔍 **Filtering & Search**: Query tasks by completion status (`done`) and case-insensitive keyword search (`search` via `ILIKE`).
 - 🛡️ **Request Body Validation**: Automatic checking for missing or unexpected fields.
 - 📚 **Interactive Swagger Docs**: Visual API testing right from your browser at `/docs`.
 
@@ -21,15 +22,16 @@ Before you begin, make sure you have the following installed on your computer:
 
 - **[Node.js](https://nodejs.org/)** (v18.0.0 or higher)
 - **[npm](https://www.npmjs.com/)** (comes pre-installed with Node.js)
+- **[PostgreSQL](https://www.postgresql.org/)** (v12.0 or higher) running locally, via Docker, or on a remote server
 - **[Git](https://git-scm.com/)**
 
-> 💡 **Not sure if you have Node.js installed?**  
-> Open your terminal or command prompt and run:  
+> 💡 **Verify your installations:**  
+> Open your terminal and run:  
 > ```bash
 > node -v
 > npm -v
+> psql --version
 > ```  
-> If it prints version numbers (e.g. `v20.x.x`), you're ready to go!
 
 ---
 
@@ -56,11 +58,32 @@ Install all required packages with a single command:
 npm install
 ```
 
-This installs Express, TypeScript, Swagger UI, and development tools.
+---
+
+### 3️⃣ Configure Environment Variables
+
+Create a `.env` file in the root directory of the project:
+
+```env
+PORT=3000
+VERSION=1.0.0
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/tasks
+```
+
+> ⚙️ **Database Setup**:  
+> Ensure your PostgreSQL instance is running and the database exists:
+> ```bash
+> # Using PostgreSQL CLI
+> createdb tasks
+> 
+> # Or in psql:
+> CREATE DATABASE tasks;
+> ```
+> *Note: You do not need to create tables manually—Tasky automatically creates the `tasks` table and seeds example tasks on startup.*
 
 ---
 
-### 3️⃣ Start Development Mode (Hot Reloading)
+### 4️⃣ Start Development Mode (Hot Reloading)
 
 To start the server in **development mode** (which automatically restarts whenever you edit code):
 
@@ -71,6 +94,8 @@ npm run dev
 You should see output like this in your terminal:
 
 ```text
+Database initialized successfully.
+Seeded example tasks.
 Server is running on http://localhost:3000
 OpenAPI Docs available at http://localhost:3000/docs
 ```
@@ -79,7 +104,7 @@ OpenAPI Docs available at http://localhost:3000/docs
 
 ---
 
-### 4️⃣ Build & Run in Production Mode
+### 5️⃣ Build & Run in Production Mode
 
 When you're ready to compile TypeScript to plain JavaScript for production:
 
@@ -102,41 +127,34 @@ Tasky comes with built-in **Swagger / OpenAPI** documentation!
 
 ---
 
-## 🔍 Filtering, Searching & Pagination
+## 🔍 Filtering & Searching
 
-The `GET /tasks` endpoint supports powerful query parameter combinations to filter, search, and paginate results efficiently.
+The `GET /tasks` endpoint supports query parameters to filter and search tasks efficiently.
 
 ### 📌 Supported Query Parameters
 
 | Parameter | Type | Default | Description | Example |
 | :--- | :--- | :--- | :--- | :--- |
-| **`done`** | `boolean` / `string` | *None* | Filter by task completion status (`true` or `false`) | `/tasks?done=true` |
-| **`search`** | `string` | *None* | Search task titles by keyword (case-insensitive) | `/tasks?search=milk` |
-| **`page`** | `integer` | `1` | Page number for pagination (1-indexed) | `/tasks?page=2` |
-| **`limit`** | `integer` | `10` | Number of items per page | `/tasks?limit=5` |
+| **`done`** | `string` (`true` / `false`) | *None* | Filter by task completion status | `/tasks?done=true` |
+| **`search`** | `string` | *None* | Search task titles by keyword (case-insensitive via PostgreSQL `ILIKE`) | `/tasks?search=groceries` |
 
 ### 💡 Combining Queries
 
-All parameters can be freely combined:
+You can freely combine filters:
 
-- **Filter + Search**: `GET /tasks?done=false&search=Task`
-- **Filter + Pagination**: `GET /tasks?done=true&page=1&limit=2`
-- **Full Combination**: `GET /tasks?done=false&search=Task&page=1&limit=2`
+- **Filter by completion**: `GET /tasks?done=false`
+- **Search by keyword**: `GET /tasks?search=project`
+- **Filter + Search**: `GET /tasks?done=false&search=project`
 
-### 📦 Paginated Response Schema
-
-When `page` or `limit` is provided, the API includes pagination metadata:
+### 📦 Response Schema
 
 ```json
 {
   "tasks": [
-    { "id": 1, "title": "Task 1", "done": false },
-    { "id": 2, "title": "Task 2", "done": false }
-  ],
-  "total": 4,
-  "page": 1,
-  "limit": 2,
-  "totalPages": 2
+    { "id": 1, "title": "Buy groceries", "done": false },
+    { "id": 2, "title": "Finish Node.js project", "done": false },
+    { "id": 3, "title": "Read PostgreSQL documentation", "done": true }
+  ]
 }
 ```
 
@@ -149,10 +167,11 @@ When `page` or `limit` is provided, the API includes pagination metadata:
 | **GET** | `/` | API Metadata | *None* | `200 OK` + API details |
 | **GET** | `/health` | Server Health Check | *None* | `200 OK` `{"status":"ok"}` |
 | **GET** | `/docs` | Swagger UI Documentation | *None* | `200 OK` (HTML) |
-| **GET** | `/tasks` | List all tasks (supports `?done=true`, `?search=keyword`, `?page=1`, `?limit=10`) | *None* | `200 OK` `{"tasks": [...], "total": 4, "page": 1, ...}` |
+| **GET** | `/docs/json` | OpenAPI JSON Specification | *None* | `200 OK` (JSON) |
+| **GET** | `/tasks` | List tasks (supports `?done=true`, `?search=keyword`) | *None* | `200 OK` `{"tasks": [...]}` |
 | **GET** | `/tasks/:id` | Get task by ID | *None* | `200 OK` Task object or `404` |
 | **POST** | `/tasks` | Create a new task | `{"title": "Buy groceries"}` | `201 Created` New Task |
-| **PUT** | `/tasks/:id` | Update task title by ID | `{"title": "Updated Title"}` | `200 OK` Updated Task or `404` |
+| **PUT** | `/tasks/:id` | Update task title and status by ID | `{"title": "Updated Title", "done": true}` | `200 OK` Updated Task or `404` |
 | **DELETE** | `/tasks/:id` | Delete task by ID | *None* | `204 No Content` or `404` |
 
 ---
@@ -161,22 +180,22 @@ When `page` or `limit` is provided, the API includes pagination metadata:
 
 You can test the endpoints directly from your terminal using `curl`:
 
-### 🔹 Get All Tasks (With Optional Filters & Pagination)
+### 🔹 Get All Tasks (With Optional Filters)
 ```bash
 # Get all tasks
 curl http://localhost:3000/tasks
 
-# Filter by completion status and title search keyword simultaneously
-curl "http://localhost:3000/tasks?done=true&search=milk"
+# Filter by completion status
+curl "http://localhost:3000/tasks?done=true"
 
-# Paginate results (page 1, 2 items per page)
-curl "http://localhost:3000/tasks?page=1&limit=2"
+# Search task titles (case-insensitive)
+curl "http://localhost:3000/tasks?search=groceries"
 
-# Combine filtering and pagination
-curl "http://localhost:3000/tasks?done=false&search=Task&page=1&limit=2"
+# Combine filtering and search
+curl "http://localhost:3000/tasks?done=false&search=project"
 ```
 
-### 🔹 Get Single Task
+### 🔹 Get Single Task by ID
 ```bash
 curl http://localhost:3000/tasks/1
 ```
@@ -185,52 +204,70 @@ curl http://localhost:3000/tasks/1
 ```bash
 curl -X POST http://localhost:3000/tasks \
   -H "Content-Type: application/json" \
-  -d '{"title": "Complete TypeScript setup"}'
+  -d '{"title": "Read PostgreSQL documentation"}'
 ```
 
-### 🔹 Update a Task
+### 🔹 Update a Task by ID
 ```bash
 curl -X PUT http://localhost:3000/tasks/1 \
   -H "Content-Type: application/json" \
-  -d '{"title": "Updated Task Title"}'
+  -d '{"title": "Buy fresh groceries", "done": true}'
 ```
 
-### 🔹 Delete a Task
+### 🔹 Delete a Task by ID
 ```bash
 curl -X DELETE http://localhost:3000/tasks/1
 ```
 
 ---
 
-## 🗄️ Database & Persistence (SQLite)
+## 🗄️ Database & Persistence (PostgreSQL)
 
-### ❓ Why SQLite Was Chosen
-- **Single file**: The database is stored entirely in a single file on disk.
-- **Zero setup**: Requires no database server installation, configuration, or external setup.
-- **Survives restarts**: Data persists reliably across server and application restarts.
+### ❓ Why PostgreSQL Was Chosen
+- **ACID Compliance & Reliability**: Industrial-grade transaction support and data integrity.
+- **Connection Pooling**: Uses `pg.Pool` for high-concurrency request handling without opening redundant database connections.
+- **Native Data Types**: Uses native `SERIAL`, `TEXT`, and `BOOLEAN` types.
+- **Powerful Querying**: Leverages `ILIKE` for case-insensitive search and `RETURNING *` for atomic returns on insert/update.
+- **Production-Ready**: Seamlessly scales from local development to cloud-hosted databases (AWS RDS, Supabase, Neon, Railway, etc.).
 
-### 📍 Database File & Behavior
-- **File Location**: `tasks.db` (located at `src/db/tasks.db`).
-- **Created Automatically**: The database file and `tasks` table are created automatically when starting the application.
-- **Git-Ignored**: `tasks.db` is usually git-ignored so each clone starts fresh with a clean state.
-
-### 🚀 Starting the Project
-Run the documented command below to start the project and database:
-
-```bash
-npm run dev
-```
-
-### 📸 Database Screenshot
-Here is a screenshot of `tasks.db` open in DB Browser for SQLite:
-
-![Database Screenshot](./sql.png)
-
-### 🔍 Example Stage 4 SQL Query
-An example SQL query executed during Stage 4 to retrieve all completed tasks:
+### 📍 Database Schema & Initialization
+The database schema is initialized automatically when the application starts via `initDb()`:
 
 ```sql
-SELECT * FROM tasks WHERE done = 1;
+CREATE TABLE IF NOT EXISTS tasks (
+  id SERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  done BOOLEAN NOT NULL DEFAULT FALSE
+);
+```
+
+### 🌱 Default Seed Data
+If the `tasks` table is empty upon startup, example tasks are seeded automatically:
+1. `Buy groceries` (done: `false`)
+2. `Finish Node.js project` (done: `false`)
+3. `Read PostgreSQL documentation` (done: `true`)
+
+### 🔍 Example SQL Queries
+Here are examples of queries executed by the application repository:
+
+```sql
+-- Retrieve all tasks ordered by ID
+SELECT * FROM tasks ORDER BY id ASC;
+
+-- Retrieve completed tasks
+SELECT * FROM tasks WHERE done = true ORDER BY id ASC;
+
+-- Case-insensitive title search
+SELECT * FROM tasks WHERE title ILIKE '%groceries%' ORDER BY id ASC;
+
+-- Insert a new task
+INSERT INTO tasks (title) VALUES ('New task') RETURNING *;
+
+-- Update task by ID
+UPDATE tasks SET title = 'Updated Title', done = true WHERE id = 1 RETURNING *;
+
+-- Delete task by ID
+DELETE FROM tasks WHERE id = 1;
 ```
 
 ---
@@ -243,15 +280,14 @@ Tasky/
 ├── node_modules/          # Project dependencies
 ├── src/
 │   ├── db/
-│   │   ├── database.ts    # SQLite database connection setup
-│   │   ├── init.ts        # Database schema initialization & table creation
-│   │   ├── task.repo.ts   # Database repository for task CRUD operations
-│   │   └── tasks.db       # Database file (created automatically, git-ignored)
+│   │   ├── database.ts    # PostgreSQL connection pool setup (`pg.Pool`)
+│   │   ├── init.ts        # Database schema initialization & table seeding
+│   │   └── task.repo.ts   # Database repository for task CRUD operations
 │   ├── index.ts           # Main Express application entrypoint & routing logic
 │   └── openapi.ts         # OpenAPI 3.0 specification definition
-├── .gitignore             # Files ignored by git (node_modules, dist, tasks.db, etc.)
+├── .env                   # Environment variables (PORT, VERSION, DATABASE_URL)
+├── .gitignore             # Files ignored by git (node_modules, dist, .env, etc.)
 ├── package.json           # Project metadata, scripts, and dependencies
-├── sql.png                # Screenshot of database open in DB Browser
 ├── tsconfig.json          # TypeScript compiler configuration
 └── README.md              # Project documentation
 ```
