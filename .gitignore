@@ -3,3 +3,4 @@ dist
 .env
 src/db/tasks.db
 *.db
+errorlog.txt
